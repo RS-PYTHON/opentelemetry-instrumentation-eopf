@@ -14,8 +14,11 @@
 
 """OpenTelemetry utility"""
 
+import logging
 import os
+from collections.abc import Mapping, Sequence
 from threading import Lock
+from typing import Any
 
 from opentelemetry.instrumentation.botocore import (
     AiobotocoreInstrumentor,
@@ -37,6 +40,45 @@ def botocore_hook(span, _service_name, _operation_name, api_params: dict):
     span.set_attribute("_path", f"s3://{bucket}/{key}")
 
 
+def is_otlp_any_value(value: Any) -> bool:
+    """
+    Return whether a value can be exported as the body of an OpenTelemetry log record (OTLP AnyValue): None, bool,
+    int, float, str, bytes, or a sequence or a mapping with str keys of such values.
+    """
+    if value is None or isinstance(value, (bool, int, float, str, bytes)):
+        return True
+    if isinstance(value, Mapping):
+        return all(isinstance(key, str) and is_otlp_any_value(item) for key, item in value.items())
+    if isinstance(value, Sequence):
+        return all(is_otlp_any_value(item) for item in value)
+    return False
+
+
+def install_log_record_factory():
+    """
+    Install a log record factory that converts to str the messages that cannot be exported as OpenTelemetry log
+    bodies.
+
+    When a log message is not a str and has no args, e.g. logger.info(paths) with a list of path objects, the
+    OpenTelemetry logging handler exports the message object itself as the log body, instead of its str. If the object
+    contains values of other types than the OTLP ones, the export of the whole batch of log records fails with
+    "Exception while exporting Log", and these logs are lost.
+
+    The message is converted to str when the record is created, so whatever the logging handlers, even if they are
+    replaced after this call (e.g. by logging.basicConfig(force=True)). It doesn't change the logs of the other
+    handlers: without args, record.getMessage() returns str(record.msg).
+    """
+    old_factory = logging.getLogRecordFactory()
+
+    def record_factory(*args, **kwargs) -> logging.LogRecord:
+        record = old_factory(*args, **kwargs)
+        if not record.args and not is_otlp_any_value(record.msg):
+            record.msg = str(record.msg)
+        return record
+
+    logging.setLogRecordFactory(record_factory)
+
+
 def init_traces():
     """
     Init instrumentation of OpenTelemetry traces.
@@ -48,6 +90,9 @@ def init_traces():
         if INITIALIZED:
             return
         INITIALIZED = True
+
+    # Export the log messages of unsupported types as str
+    install_log_record_factory()
 
     # We'll use custom instrumentation for these packages (separated by ,)
     org_disabled = os.getenv("OTEL_PYTHON_DISABLED_INSTRUMENTATIONS", "")

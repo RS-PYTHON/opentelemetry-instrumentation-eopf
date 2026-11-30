@@ -18,7 +18,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opentelemetry-instrumentation-eopf"
-version = "0.2.10"
+version = "0.2.11"
 description = "OpenTelemetry eopf instrumentation"
 readme = "README.rst"
 authors = [{ name = "Airbus, CS Group" }]
@@ -122,6 +122,10 @@ ignore = [
 [tool.ruff.lint.mccabe]
 max-complexity = 18
 
+
+[tool.bandit]
+# The tests use assert (B101)
+exclude_dirs = ["tests"]
 
 [tool.mypy]
 warn_redundant_casts = true
