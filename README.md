@@ -98,6 +98,35 @@ env = os.environ.copy()
 env["OTEL_TRACE_CONTEXT"] = json.dumps(carrier)
 ```
 
+## Log messages of unsupported types
+
+`init_traces()`, called by the `eopf_otel` wrapper, installs a log record factory (`logging.setLogRecordFactory`) that
+**converts to `str` the log messages that cannot be exported as OpenTelemetry log bodies**.
+
+When a log message is not a `str` and has no args, e.g. `logger.info(paths)` with a list of path objects, the
+OpenTelemetry SDK logging handler exports the message object itself as the log body, not its `str`. The OTLP body is an
+`AnyValue`: `None`, `bool`, `int`, `float`, `str`, `bytes`, or a sequence or a mapping with `str` keys of such values.
+With a value of another type, the OTLP exporter fails to encode the **whole batch** of log records, which are lost:
+
+```
+Exception while exporting Log.
+...
+Exception: Invalid type <class 's1_ard_core.computing.io.Path'> of value s3://...
+```
+
+With the log record factory:
+
+- The messages without args that are not `AnyValue` are replaced by their `str` when the log record is created, so
+  for all the logging handlers, even the ones set after `init_traces()` (e.g. by the `logging.basicConfig(force=True)`
+  of the EOPF CLI). The other handlers log the same message as before: without args, `record.getMessage()` returns
+  `str(record.msg)`.
+- The messages that are `AnyValue` (e.g. a `dict` of `str`) are kept as they are, and exported as structured log
+  bodies.
+- The messages with args are not changed: they are formatted by the logging handlers.
+
+The factory wraps the log record factory that is set when `init_traces()` is called: a factory set later must call the
+previous one to keep this conversion.
+
 ## Contributing
 
 This projects adheres to the OpenTelemetry Python [guidelines for instrumentations](https://github.com/open-telemetry/opentelemetry-python-contrib/blob/main/CONTRIBUTING.md#guideline-for-instrumentations).
