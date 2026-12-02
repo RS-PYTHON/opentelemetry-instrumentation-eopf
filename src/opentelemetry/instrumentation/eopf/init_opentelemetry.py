@@ -79,6 +79,39 @@ def install_log_record_factory():
     logging.setLogRecordFactory(record_factory)
 
 
+def patch_structlog_processor():
+    """
+    Patch the OpenTelemetry structlog processor so that it exports as str the events that cannot be exported as
+    OpenTelemetry log bodies.
+
+    The structlog instrumentation, installed by 'opentelemetry-bootstrap -a install' when structlog is installed (e.g.
+    for the S1 ARD processor), adds a processor to the structlog chain that emits the OpenTelemetry log records itself,
+    with the structlog event as body, without creating a logging.LogRecord: the log record factory doesn't apply. With
+    e.g. structlog_logger.info(paths), the export of the whole batch of log records fails as with logging.
+
+    Only the event of the exported log record is converted: the event dict passed to the next structlog processors,
+    e.g. the renderer, is not changed. Nothing is done if the structlog instrumentation is not installed.
+    """
+    try:
+        # pylint: disable-next=import-outside-toplevel
+        from opentelemetry.instrumentation.structlog import StructlogProcessor
+    except ImportError:
+        return
+
+    original_translate = StructlogProcessor._translate  # pylint: disable=protected-access
+    if getattr(original_translate, "_eopf_patched", False):
+        return
+
+    def _translate(self, event_dict: dict, method_name: str | None = None):
+        event = event_dict.get("event")
+        if not is_otlp_any_value(event):
+            event_dict = {**event_dict, "event": str(event)}
+        return original_translate(self, event_dict, method_name)
+
+    _translate._eopf_patched = True  # type: ignore[attr-defined]  # pylint: disable=protected-access
+    StructlogProcessor._translate = _translate  # type: ignore[method-assign]  # pylint: disable=protected-access
+
+
 def init_traces():
     """
     Init instrumentation of OpenTelemetry traces.
@@ -93,6 +126,7 @@ def init_traces():
 
     # Export the log messages of unsupported types as str
     install_log_record_factory()
+    patch_structlog_processor()
 
     # We'll use custom instrumentation for these packages (separated by ,)
     org_disabled = os.getenv("OTEL_PYTHON_DISABLED_INSTRUMENTATIONS", "")

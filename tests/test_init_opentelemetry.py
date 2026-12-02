@@ -24,6 +24,7 @@ from opentelemetry.instrumentation.eopf.init_opentelemetry import (
     init_traces,
     install_log_record_factory,
     is_otlp_any_value,
+    patch_structlog_processor,
 )
 
 
@@ -50,6 +51,7 @@ def test_instrumentation(mocker, monkeypatch):
 
     mocker.patch("opentelemetry.instrumentation.eopf.init_opentelemetry.auto_instrumentation")
     mocker.patch("opentelemetry.instrumentation.eopf.init_opentelemetry.install_log_record_factory")
+    mocker.patch("opentelemetry.instrumentation.eopf.init_opentelemetry.patch_structlog_processor")
     mocker.patch("opentelemetry.instrumentation.fastapi.FastAPIInstrumentor.instrument_app")
     mocker.patch("opentelemetry.instrumentation.instrumentor.BaseInstrumentor.instrument")
 
@@ -149,3 +151,60 @@ def test_log_body_exported_as_str():
     before, after = (log.log_record.body for log in exporter.get_finished_logs())
     assert before == paths
     assert after == str(paths)
+
+
+@pytest.fixture(name="restore_structlog")
+def fixture_restore_structlog():
+    """Restore the structlog configuration and the OpenTelemetry structlog processor after the test."""
+    # pylint: disable=import-outside-toplevel
+    import structlog
+    from opentelemetry.instrumentation.structlog import StructlogProcessor
+
+    translate = StructlogProcessor._translate  # pylint: disable=protected-access
+    config = structlog.get_config()
+    yield
+    StructlogProcessor._translate = translate  # pylint: disable=protected-access
+    structlog.configure(**config)
+
+
+@pytest.mark.usefixtures("restore_structlog")
+def test_structlog_event_exported_as_str():
+    """The OpenTelemetry structlog processor exports the events that cannot be exported as str."""
+    # pylint: disable=import-outside-toplevel
+    import structlog
+    from opentelemetry.instrumentation.structlog import StructlogProcessor
+    from opentelemetry.sdk._logs import LoggerProvider
+    from opentelemetry.sdk._logs.export import (
+        InMemoryLogRecordExporter,
+        SimpleLogRecordProcessor,
+    )
+
+    exporter = InMemoryLogRecordExporter()
+    provider = LoggerProvider()
+    provider.add_log_record_processor(SimpleLogRecordProcessor(exporter))
+    rendered = []
+
+    def renderer(_logger, _method_name, event_dict):
+        rendered.append(event_dict["event"])
+        raise structlog.DropEvent
+
+    structlog.configure(processors=[StructlogProcessor(logger_provider=provider), renderer])
+    logger = structlog.get_logger("test_structlog_event_exported_as_str")
+    paths = [PurePosixPath("/path/to/orbit.EOF")]
+    exportable = {"key": ["value", 1]}
+    try:
+        # Without the patch, the processor exports the list of paths, that the OTLP exporter cannot encode
+        logger.warning(paths)
+        patch_structlog_processor()
+        patch_structlog_processor()  # Patching twice has no effect
+        logger.warning(paths)
+        logger.warning(exportable)
+    finally:
+        provider.shutdown()
+
+    before, after, exportable_body = (log.log_record.body for log in exporter.get_finished_logs())
+    assert before == paths
+    assert after == str(paths)
+    assert exportable_body == exportable
+    # The next structlog processors get the original event
+    assert rendered == [paths, paths, exportable]

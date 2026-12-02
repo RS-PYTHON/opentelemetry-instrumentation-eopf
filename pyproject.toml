@@ -18,7 +18,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opentelemetry-instrumentation-eopf"
-version = "0.2.11"
+version = "0.2.12"
 description = "OpenTelemetry eopf instrumentation"
 readme = "README.rst"
 authors = [{ name = "Airbus, CS Group" }]
@@ -50,6 +50,8 @@ eopf_otel = "opentelemetry.instrumentation.eopf.eopf_otel:main"
 [project.optional-dependencies]
 dev = [
     "opentelemetry-test-utils == 0.66b1",
+    "opentelemetry-instrumentation-structlog == 0.66b1",
+    "structlog",
     "defusedxml", # needed by eopf 2.7.0
     "pre-commit",
     "pyright",

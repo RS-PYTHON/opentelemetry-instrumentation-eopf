@@ -127,6 +127,17 @@ With the log record factory:
 The factory wraps the log record factory that is set when `init_traces()` is called: a factory set later must call the
 previous one to keep this conversion.
 
+### structlog
+
+When structlog is installed (e.g. for the S1 ARD processor), `opentelemetry-bootstrap -a install` also installs the
+OpenTelemetry structlog instrumentation. It adds a processor to the structlog chain that emits the OpenTelemetry log
+records itself, with the structlog event as body, without creating a `logging.LogRecord`: the log record factory does
+not apply, and e.g. `structlog_logger.info(paths)` makes the export fail the same way.
+
+`init_traces()` also patches this processor (`StructlogProcessor`) so that it **exports as `str` the events that are
+not `AnyValue`**. Only the exported log record is changed: the next structlog processors, e.g. the renderer, get the
+original event. Nothing is done if the structlog instrumentation is not installed.
+
 ## Contributing
 
 This projects adheres to the OpenTelemetry Python [guidelines for instrumentations](https://github.com/open-telemetry/opentelemetry-python-contrib/blob/main/CONTRIBUTING.md#guideline-for-instrumentations).
