@@ -18,20 +18,21 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "opentelemetry-instrumentation-eopf"
-version = "0.2.11"
+version = "0.3.0"
 description = "OpenTelemetry eopf instrumentation"
 readme = "README.rst"
 authors = [{ name = "Airbus, CS Group" }]
 license = { file = "LICENSE" }
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",
   "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.11",
-  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
 ]
 dependencies = [
   "opentelemetry-api ~= 1.45.1",
@@ -50,7 +51,9 @@ eopf_otel = "opentelemetry.instrumentation.eopf.eopf_otel:main"
 [project.optional-dependencies]
 dev = [
     "opentelemetry-test-utils == 0.66b1",
-    "defusedxml", # needed by eopf 2.7.0
+    "opentelemetry-instrumentation-structlog == 0.66b1",
+    "structlog",
+    "eopf[parallel] >= 3.0.0", # the tests run a dask local cluster
     "pre-commit",
     "pyright",
     "pytest",
@@ -66,7 +69,7 @@ dev = [
     "wheel",
 ]
 instruments = [
-  "eopf >= 2.5.0",
+  "eopf >= 3.0.0",
 ]
 
 [project.entry-points.opentelemetry_instrumentor]
@@ -122,6 +125,14 @@ ignore = [
 [tool.ruff.lint.mccabe]
 max-complexity = 18
 
+
+[tool.coverage.run]
+# The netCDF4 extension module, used by the EOPF safe reader, is traced with the path of its Cython source, that is
+# not installed: coverage fails to report it
+omit = ["*.pyx"]
+
+[tool.coverage.report]
+omit = ["*.pyx"]
 
 [tool.bandit]
 # The tests use assert (B101)

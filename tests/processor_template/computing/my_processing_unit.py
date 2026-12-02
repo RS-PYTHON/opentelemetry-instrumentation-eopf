@@ -15,7 +15,6 @@ from typing import Any, Optional, cast
 
 import numpy as np
 import xarray as xr
-from eopf import EOProduct
 from eopf.computing import EOProcessingUnit
 from eopf.computing.abstract import MappingAuxiliary, MappingDataType
 from eopf.computing.breakpoint import eopf_breakpoint_decorator
@@ -113,9 +112,9 @@ class MyProcessingUnit(EOProcessingUnit):
         """
         # Create valid EOProduct
 
-        in_product = cast(EOProduct, inputs["l1c"])
-        product = EOProduct(name="tci", attrs=in_product.attrs.copy())
-        product.product_type = "S2MSITCI"
+        in_product = cast(xr.DataTree, inputs["l1c"])
+        product = xr.DataTree(name="tci")
+        product.attrs = in_product.attrs.copy()
 
         # r10m_group: EOGroup = cast(EOGroup, in_product["/measurements/reflectance/r10m"])
         # red_reflectance: DataArray = cast(EOVariable, r10m_group["b04"]).data
@@ -152,8 +151,5 @@ class MyProcessingUnit(EOProcessingUnit):
         # product["measurements/tci_red"] = EOVariable(data=red_rescaled)
         # product["measurements/tci_green"] = EOVariable(data=green_rescaled)
         # product["measurements/tci_blue"] = EOVariable(data=blue_rescaled)
-        product.short_names = {
-            "tci": "measurements/tci",
-        }
 
         return {"tci": product}

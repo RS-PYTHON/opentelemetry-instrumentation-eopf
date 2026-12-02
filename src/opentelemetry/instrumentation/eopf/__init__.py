@@ -26,6 +26,7 @@ from wrapt import wrap_function_wrapper
 from eopf.computing import EOProcessingUnit
 from eopf.triggering.runner import EORunner
 from eopf.triggering.workflow import EOProcessorWorkFlow
+from eopf.triggering.workflow_input import WorkflowInputManager
 from opentelemetry.instrumentation.eopf.package import _instruments
 
 _EOPF_INSTRUMENTED_ATTR = "_eopf_instrumented"
@@ -79,6 +80,13 @@ class EopfInstrumentor(BaseInstrumentor):
         if value is not None:
             span_attrs[span_attr_name] = value
 
+    @classmethod
+    def _set_span_attrs_from_plan(cls, instance, span_attrs: dict):
+        # The requested I/O are computed by the workflow plan
+        plan = getattr(instance, "_plan", None)
+        for name in ("requested_io_outputs", "requested_io_inputs", "requested_io_adfs"):
+            cls._set_span_attr_from_arg(span_attrs, getattr(plan, name, None), f"eopf.{name}")
+
     def _hydrate_span_from_args(self, func, instance, args, kwargs) -> dict[str, Any]:
         span_attrs: dict = {}
 
@@ -89,21 +97,18 @@ class EopfInstrumentor(BaseInstrumentor):
             self._set_span_attr_from_attr(instance, span_attrs, "_payload_dir", "eopf.payload_dir")
             self._set_span_attr_from_attr(instance, span_attrs, "_working_dir", "eopf.working_dir")
 
-        elif isinstance(instance, EOProcessorWorkFlow):
+        elif isinstance(instance, WorkflowInputManager):
             if func.__name__ == "open_input_products":
                 self._set_span_attr_from_arg(
                     span_attrs, self._get_arg(args, kwargs, 0, "inputs_io_products"), "eopf.inputs_io_products"
                 )
-            elif func.__name__ == "run_workflow":
-                self._set_span_attr_from_arg(span_attrs, self._get_arg(args, kwargs, 0, "io_config"), "eopf.io_config")
-                self._set_span_attr_from_arg(
-                    span_attrs, self._get_arg(args, kwargs, 1, "dask_context"), "eopf.dask_context"
-                )
-                self._set_span_attr_from_arg(span_attrs, self._get_arg(args, kwargs, 2, "eoqc"), "eopf.eoqc")
+            self._set_span_attrs_from_plan(instance, span_attrs)
 
-            self._set_span_attr_from_attr(instance, span_attrs, "_requested_io_outputs", "eopf.requested_io_outputs")
-            self._set_span_attr_from_attr(instance, span_attrs, "_requested_io_inputs", "eopf.requested_io_inputs")
-            self._set_span_attr_from_attr(instance, span_attrs, "_requested_io_adfs", "eopf.requested_io_adfs")
+        elif isinstance(instance, EOProcessorWorkFlow):
+            if func.__name__ == "run_workflow":
+                self._set_span_attr_from_arg(span_attrs, self._get_arg(args, kwargs, 0, "io_config"), "eopf.io_config")
+                self._set_span_attr_from_arg(span_attrs, self._get_arg(args, kwargs, 1, "eoqc_cfg"), "eopf.eoqc")
+            self._set_span_attrs_from_plan(instance, span_attrs)
 
         elif isinstance(instance, EOProcessingUnit):
             if func.__name__ in ("run", "run_validating"):
@@ -208,7 +213,7 @@ class EopfInstrumentor(BaseInstrumentor):
         for processing_unit_cls in self._all_subclasses(EOProcessingUnit):
             self._instrument_processing_unit(processing_unit_cls)
         # Instrument other classes
-        self._wrap_function_wrapper_if_exists(EOProcessorWorkFlow, "open_input_products")
+        self._wrap_function_wrapper_if_exists(WorkflowInputManager, "open_input_products")
         self._wrap_function_wrapper_if_exists(EOProcessorWorkFlow, "run_workflow")
         self._wrap_function_wrapper_if_exists(EORunner, "run")
 
@@ -220,7 +225,7 @@ class EopfInstrumentor(BaseInstrumentor):
             self._safe_unwrap(processing_unit_cls, "run")
             self._safe_unwrap(processing_unit_cls, "run_validating")
         # Uninstrument other classes
-        self._safe_unwrap(EOProcessorWorkFlow, "open_input_products")
+        self._safe_unwrap(WorkflowInputManager, "open_input_products")
         self._safe_unwrap(EOProcessorWorkFlow, "run_workflow")
         self._safe_unwrap(EORunner, "run")
 

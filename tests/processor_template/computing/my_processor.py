@@ -12,9 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
 from typing import Any, Optional
 
-from eopf import EOLogging
 from eopf.common import file_utils
 from eopf.computing import EOProcessingUnit
 from eopf.computing.abstract import MappingAuxiliary, MappingDataType
@@ -82,7 +82,7 @@ class MyProcessor(EOProcessingUnit):
         >>> myProcessor.run()
 
         """
-        logger = EOLogging().get_logger()
+        logger = logging.getLogger(__name__)
         my_processing_unit = MyProcessingUnit()
 
         logger.info("Validating input")

@@ -9,12 +9,14 @@ OpenTelemetry [Instrumentation Library](https://opentelemetry.io/docs/specs/otel
 `EopfInstrumentor` provides automatic OpenTelemetry tracing for the **EOPF processing framework**.
 It instruments key execution points of the framework in order to generate spans describing workflow execution and processing units.
 
+It requires Python >= 3.13 and EOPF (`eopf`, the EOPF CPM) >= 3.0.0.
+
 ### What it does
 
 The instrumentor automatically creates spans for:
 
 - `EORunner.run`
-- `EOProcessorWorkFlow.open_input_products`
+- `WorkflowInputManager.open_input_products`
 - `EOProcessorWorkFlow.run_workflow`
 - `EOProcessingUnit.run`
 - `EOProcessingUnit.run_validating`
@@ -45,7 +47,7 @@ This ensures that any processing unit loaded later (in particular via dynamic im
 The instrumentor enriches spans with contextual information extracted from method arguments and instance attributes, such as:
 
 - payload information
-- workflow I/O configuration
+- workflow I/O configuration, and I/O requested by the workflow plan
 - processing unit inputs and ADFs
 - working directory and payload directory
 
@@ -126,6 +128,17 @@ With the log record factory:
 
 The factory wraps the log record factory that is set when `init_traces()` is called: a factory set later must call the
 previous one to keep this conversion.
+
+### structlog
+
+When structlog is installed (e.g. for the S1 ARD processor), `opentelemetry-bootstrap -a install` also installs the
+OpenTelemetry structlog instrumentation. It adds a processor to the structlog chain that emits the OpenTelemetry log
+records itself, with the structlog event as body, without creating a `logging.LogRecord`: the log record factory does
+not apply, and e.g. `structlog_logger.info(paths)` makes the export fail the same way.
+
+`init_traces()` also patches this processor (`StructlogProcessor`) so that it **exports as `str` the events that are
+not `AnyValue`**. Only the exported log record is changed: the next structlog processors, e.g. the renderer, get the
+original event. Nothing is done if the structlog instrumentation is not installed.
 
 ## Contributing
 
