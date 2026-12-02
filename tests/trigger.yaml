@@ -68,37 +68,40 @@ workflow:
   outputs: # Optional
     # "processing_unit_output_name" : "I/O output id", supports regex on the processor output name
     pvi: output_pvi
-# > I/O section describe all I/O parameters
-I/O:
+# > io section describe all I/O parameters
+io:
   # input products descriptions and access parameters
   input_products:
   - id: L1C
     path: data/S3B_OL_2_LFR____20260311T181307_20260311T181307_20260311T195128_0000_117_326_4320_ESA_O_NR_003.SEN3
-    store_type: safe
+    engine: safe
   # Adf inputs, will not be opened by the triggering, the info are just passed to the ProcessingUnit
   adfs: # Optional
   - id: GIP_CONVERT
     path: data/gip_convert.json
-    store_params: {}
+    adf_params: {}
   # Outputs descriptors
   output_products:
   - id: output_pvi
     path: outputs
-    # Type can be filename or folder, in case of folder the product naming will depends on the triggering__use_default_filename EOConfiguration
+    # Type can be file or folder, in case of folder the product naming will depends on the triggering__use_default_filename EOConfiguration
     type: folder
-    # The store type to use
-    store_type: zarr
+    # The engine to use
+    engine: cpm_zarr
     # Any access parameters
-    store_params: {}
-# > dask_context : Dask context configuration, see eopf.daskconfig.dask_context_manager
-dask_context: # Optional
-  # on of ClusterType
-  cluster_type: local
-  # All these parameters will be directly given to the dask cluster constructor for example LocalCluster
-  cluster_config:
-    n_workers : 6
-    threads_per_worker : 1
-  # All these parameters will be directly given to the dask client constructor : https://distributed.dask.org/en/stable/api.html#distributed.Client
-  client_config: {}
-  # Activate the dask performance report file writing in this file
-  # performance_report_file: report.html
+    writer_params: {}
+# > context_managers : the context managers to enter for the run, see eopf.dask_utils.dask_context_manager
+context_managers: # Optional
+- module: eopf.dask_utils.dask_context_manager
+  context_manager: DaskContext
+  parameters:
+    # on of ClusterType
+    cluster_type: local
+    # All these parameters will be directly given to the dask cluster constructor for example LocalCluster
+    cluster_config:
+      n_workers : 6
+      threads_per_worker : 1
+    # All these parameters will be directly given to the dask client constructor : https://distributed.dask.org/en/stable/api.html#distributed.Client
+    client_config: {}
+    # Activate the dask performance report file writing in this file
+    # performance_report_file: report.html

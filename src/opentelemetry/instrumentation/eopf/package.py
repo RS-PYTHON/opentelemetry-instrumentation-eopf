@@ -14,6 +14,6 @@
 # limitations under the License.
 """eopf auto instrumentation package module."""
 
-_instruments = ("eopf > 2.5.0",)
+_instruments = ("eopf >= 3.0.0",)
 
 _supports_metrics = True  # pylint: disable=invalid-name

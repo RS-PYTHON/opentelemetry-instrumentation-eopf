@@ -59,6 +59,12 @@ class TestEopfInstrumentation(TestBase):
         self.assertEqual("MyPVIProcessor.run", spans[0].name)
         self.assertEqual("MyProcessingUnit.run", spans[1].name)
         self.assertEqual("MyProcessor.run", spans[2].name)
-        self.assertEqual("EOProcessorWorkFlow.open_input_products", spans[3].name)
+        self.assertEqual("WorkflowInputManager.open_input_products", spans[3].name)
         self.assertEqual("EOProcessorWorkFlow.run_workflow", spans[4].name)
         self.assertEqual("EORunner.run", spans[5].name)
+
+        for name in ("eopf.inputs_io_products", "eopf.requested_io_inputs", "eopf.requested_io_outputs"):
+            self.assertIn(name, spans[3].attributes)
+        for name in ("eopf.io_config", "eopf.requested_io_inputs", "eopf.requested_io_outputs"):
+            self.assertIn(name, spans[4].attributes)
+        self.assertIn("eopf.payload", spans[5].attributes)

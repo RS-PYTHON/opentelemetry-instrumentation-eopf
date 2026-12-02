@@ -9,12 +9,14 @@ OpenTelemetry [Instrumentation Library](https://opentelemetry.io/docs/specs/otel
 `EopfInstrumentor` provides automatic OpenTelemetry tracing for the **EOPF processing framework**.
 It instruments key execution points of the framework in order to generate spans describing workflow execution and processing units.
 
+It requires Python >= 3.13 and EOPF (`eopf`, the EOPF CPM) >= 3.0.0.
+
 ### What it does
 
 The instrumentor automatically creates spans for:
 
 - `EORunner.run`
-- `EOProcessorWorkFlow.open_input_products`
+- `WorkflowInputManager.open_input_products`
 - `EOProcessorWorkFlow.run_workflow`
 - `EOProcessingUnit.run`
 - `EOProcessingUnit.run_validating`
@@ -45,7 +47,7 @@ This ensures that any processing unit loaded later (in particular via dynamic im
 The instrumentor enriches spans with contextual information extracted from method arguments and instance attributes, such as:
 
 - payload information
-- workflow I/O configuration
+- workflow I/O configuration, and I/O requested by the workflow plan
 - processing unit inputs and ADFs
 - working directory and payload directory
 

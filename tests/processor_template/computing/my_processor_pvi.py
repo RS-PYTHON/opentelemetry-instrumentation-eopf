@@ -14,7 +14,7 @@
 
 from typing import Any, Optional, cast
 
-from eopf import EOProduct
+import xarray as xr
 from eopf.computing import EOProcessingUnit
 from eopf.computing.abstract import MappingAuxiliary, MappingDataType
 
@@ -69,9 +69,9 @@ class MyPVIProcessor(EOProcessingUnit):
         """
         # Create valid EOProduct
 
-        in_product = cast(EOProduct, inputs["tci"])
-        product = EOProduct(name="pvi", attrs=in_product.attrs.copy())
-        product.product_type = "S2MSIPVI"
+        in_product = cast(xr.DataTree, inputs["tci"])
+        product = xr.DataTree(name="pvi")
+        product.attrs = in_product.attrs.copy()
 
         # tci_var: EOVariable = cast(EOVariable, in_product["measurements/tci"])
         # tci_array = tci_var.data
@@ -79,9 +79,5 @@ class MyPVIProcessor(EOProcessingUnit):
         # pvi_array_mean = pvi_array.mean().astype("uint8")  # type: ignore[attr-defined]
 
         # product["measurements/pvi"] = EOVariable(data=pvi_array_mean)
-
-        product.short_names = {
-            "pvi": "measurements/pvi",
-        }
 
         return {"pvi": product}
